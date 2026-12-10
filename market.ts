@@ -3,6 +3,9 @@ import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { pool, query } from "./db.ts";
 import { parsePropertyQuery } from "./parser.ts";
+import { asksActiveCount } from "./questions.ts";
+
+export { isMarketQuestion } from "./questions.ts";
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -59,23 +62,6 @@ const MONTH_INDEX: Record<string, number> = {
   nov: 11, november: 11,
   dec: 12, december: 12,
 };
-
-function asksActiveCount(text: string): boolean {
-  const t = text.toLowerCase();
-  if (/\b(inventory|active listings?|listing count)\b/.test(t)) return true;
-  if (/\b(how many|number of)\b/.test(t) && /\blistings?\b/.test(t)) return true;
-  if (/\bhow many\b/.test(t) && /\b(for sale|on the market|active)\b/.test(t)) return true;
-  return false;
-}
-
-export function isMarketQuestion(text: string): boolean {
-  return asksActiveCount(text)
-    || /\b(market|markets|price per|per sq|sq\.?\s*ft|good time to buy|median|days on market|how many days|list[\s-]*to[\s-]*close|over ask|under ask|asking price|trend|inventory|average price|avg price|appreciation|rising|increasing|decreasing|falling|dropping)\b/i.test(
-      text
-    ) || /\b(price|prices)\b.{0,30}\b(up|down|rising|falling|increasing|decreasing)\b/i.test(text)
-    || /\b(up|down|rising|falling|increasing|decreasing)\b.{0,30}\b(price|prices)\b/i.test(text)
-    || /\bhow(?:'s| is| are) (?:the )?(?:price|prices|trend)\b/i.test(text);
-}
 
 export async function findCity(text: string): Promise<string | null> {
   const parsed = await parsePropertyQuery(text);

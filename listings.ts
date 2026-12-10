@@ -5,7 +5,7 @@ import { pool, query } from "./db.ts";
 import { parsePropertyQuery, type PropertyFilters } from "./parser.ts";
 
 const PAGE_SIZE = 10;
-const MAX_ROWS = 50;
+export const MAX_ROWS = 50;
 
 export interface ListingRow {
   L_ListingID: string;

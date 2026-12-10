@@ -44,6 +44,20 @@ function senderId(ctx) {
   return ctx.senderId || ctx.chatId || ctx.sessionKey || "whatsapp";
 }
 
+async function sendTypingIndicator(api, ctx) {
+  const to = ctx.chatId || ctx.senderId;
+  if (!to) return;
+  const channel = api.runtime?.channel;
+  const send = channel?.whatsapp?.heartbeat?.sendTyping
+    ?? channel?.plugins?.whatsapp?.heartbeat?.sendTyping;
+  if (typeof send !== "function") return;
+  try {
+    await send({ cfg: api.config, to, accountId: ctx.accountId || AGENT_ACCOUNT });
+  } catch (err) {
+    api.logger.warn(`WhatsApp typing indicator failed: ${err instanceof Error ? err.message : "unknown error"}`);
+  }
+}
+
 function runAgent(userId, text) {
   return new Promise((resolveReply, reject) => {
     const child = execFile(
@@ -65,7 +79,7 @@ function runAgent(userId, text) {
 export default definePluginEntry({
   id: "idx-agent",
   name: "IDX Agent",
-  description: "Property search and market stats over WhatsApp.",
+  description: "Routes WhatsApp messages to listing search, market stats, similar homes, or the document index.",
   register(api) {
     api.on(
       "before_agent_reply",
@@ -78,6 +92,7 @@ export default definePluginEntry({
         const userId = senderId(ctx);
         if (!text || text.startsWith("/")) return;
         try {
+          await sendTypingIndicator(api, ctx);
           const reply = await runAgent(userId, text);
           return { handled: true, reply: { text: reply.slice(0, 4000) } };
         } catch (err) {

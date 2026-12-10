@@ -27,6 +27,14 @@ function matchMaxPrice(query: string): RegExpMatchArray | null {
     .match(new RegExp(`^${PRICE_AMOUNT}\\s*\\.?\\s*$`, "i"));
 }
 
+// A budget answer can be "It's $1.6M", which is not a full search sentence.
+export function priceInText(text: string): number | null {
+  const tagged = text.match(/\$\s*([\d,.]+)\s*(k|m|mil|million)?/i)
+    ?? text.match(/\b([\d,.]+)\s*(k|m|mil|million)\b/i);
+  if (!tagged) return null;
+  return scalePrice(tagged[1] ?? "", tagged[2]);
+}
+
 function matchPropertyType(query: string): string | null {
   const text = query.toLowerCase();
   if (/single[\s-]*family/.test(text)) return "SingleFamilyResidence";
@@ -53,7 +61,7 @@ export async function parsePropertyQuery(
   query: string
 ): Promise<PropertyFilters> {
   const cityMatch = query.match(
-    /in ([A-Za-z\s]+?)(?:\s+under|\s+with|\s+at|$)/i
+    /in ([A-Za-z\s]+?)(?:\s+(?:under|with|at|and|or|but|then)\b|[?.!,]|$)/i
   );
 
   const priceMatch = matchMaxPrice(query);

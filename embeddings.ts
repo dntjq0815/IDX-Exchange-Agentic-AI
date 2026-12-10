@@ -49,10 +49,7 @@ export interface SimilarHit {
   score: number;
 }
 
-export function isSimilarQuestion(text: string): boolean {
-  return /\b(similar homes|similar listings|homes like|listings like|something like|show me similar|more like this|recommend)\b/i.test(text)
-    || /^(similar|more like (this|that)|recommendations?)$/i.test(text.trim());
-}
+export { isSimilarQuestion } from "./questions.ts";
 
 export function listingText(row: {
   L_Type_?: string | null;

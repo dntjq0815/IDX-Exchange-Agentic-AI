@@ -1,6 +1,6 @@
 # IDX Exchange agent
 
-This is the WhatsApp assistant for the California listing data. Weeks 1 through 5 get a message from a sentence, into MySQL, and back as a reply. Later weeks (embeddings, recommendations, RAG, email) are not in here yet.
+This is the WhatsApp assistant for the California listing data. A message comes in, the orchestrator picks a skill, and the reply comes from MySQL or the document index. Email is recognized, but nothing is sent.
 
 The longer Week 1 notes, including the diagrams, are in [docs/week-01-architecture.md](docs/week-01-architecture.md).
 
@@ -86,11 +86,38 @@ In the chat, "homes like ..." uses that index and returns the five closest listi
 
 After a search, "similar" or "recommend" scores other active homes in that city on the embedding match plus price, beds, and square footage. Each of the five also gets a line against recent sold homes in the same city whose living area is within 20% of that listing. The line says whether the list price sits above, under, or close to the median of those sales. "Homes like ..." still uses the embedding match only, because there is no one listing to compare.
 
-## WhatsApp
+## Week 8
 
-`plugins/idx-agent` is the OpenClaw hook. On a WhatsApp message it runs `reply.ts`, which calls the same `handleMessage` as `npm run chat`. Replies are capped at 4,000 characters.
+`rag.ts` answers a definition from the indexed glossary and schema notes, such as "What does DOM mean?". The index lives in `.rag/index.json`.
 
-The linked number that should answer is the `agent` account. The personal number stays quiet. If both numbers run the agent, a reply lands on the other phone and gets answered again, and the two accounts talk to each other forever.
+## Week 9
+
+`orchestrator.ts` is the router in front of the skills from the earlier weeks. It labels each message `search`, `market`, `recommend`, `knowledge`, `email`, or `mixed`, then calls that agent. `chat.ts` and the WhatsApp hook both go through `orchestrate`.
+
+A mixed question is a listing request and a market question in the same sentence. Those two run together, and the reply is one message. "Find me affordable homes in Pasadena and tell me whether prices are rising" is the example. Affordable does not set a price, so the search half still asks for a budget, and the market half answers Pasadena in the same reply.
+
+```bash
+npm run orchestrate -- "Find me affordable homes in Pasadena and tell me whether prices are rising."
+npm test
+```
+
+"What does DOM mean?" stays on the document index. "Email me the listings" queues a draft. A message that is none of the above gets a short "I'm not sure" instead of a listing search.
+
+## Week 11
+
+Email is draft first. `draftEmail` returns `pending_approval` and does not send. The reply shows the preview and waits for yes. `sendApprovedEmail` runs only after that yes, and it refuses a draft that was not just approved. No drops the draft. A weekly market report is filled from `california_sold`: sales, median close, price per square foot, days on market, list-to-close, and the active count. Listing alerts stay at 50 rows or fewer.
+
+```bash
+npm run chat
+```
+
+Then: `email me the weekly market report for Irvine at you@example.com`, and reply `yes` only if `EMAIL_USER` and `EMAIL_PASSWORD` are in `.env`. Until then the draft stays unsent.
+
+## Week 10
+
+WhatsApp is the phone version of the same router. `onWhatsAppMessage` runs the orchestrator, then `formatForWhatsApp` turns the terminal tables into short blocks. A listing is the address in bold, then price, beds, baths, square feet, and days on market. Five homes are shown. A market table becomes plain lines, like `Median close: $1,494,444`.
+
+`plugins/idx-agent` is the OpenClaw hook. It sends a typing indicator, runs `reply.ts`, and caps the reply at 4,000 characters. The linked number that should answer is the `agent` account. The personal number stays quiet. If both numbers run the agent, a reply lands on the other phone and gets answered again, and the two accounts talk to each other forever.
 
 ## Run it
 
@@ -100,4 +127,4 @@ Node 24. From this directory:
 npm install
 ```
 
-Put the MySQL settings and `OPENAI_API_KEY` in `.env`, then use `parse`, `search`, `chat`, `market`, `embed`, or `similar` as above. The database commands and the embedding build load `.env` themselves.
+Put the MySQL settings, `OPENAI_API_KEY`, and, for sending mail, `EMAIL_USER` and `EMAIL_PASSWORD` in `.env`. Then use `parse`, `search`, `chat`, `market`, `embed`, `similar`, or `orchestrate` as above. `npm test` checks the router, the WhatsApp formatting, and the email approval gate, without sending mail. The database commands and the embedding build load `.env` themselves.

@@ -18,6 +18,12 @@ export interface UserSession {
   marketQuestion?: string | undefined;
 
   lastResults?: ListingRow[];
+  pendingDraft?: {
+    to: string;
+    subject: string;
+    body: string;
+    status: "pending_approval";
+  } | undefined;
   conversationStep: number;
 }
 
@@ -38,6 +44,10 @@ function saveSessions(sessions: Map<string, UserSession>): void {
 }
 
 const sessions = loadSessions();
+
+export function peekSession(userId: string): UserSession | undefined {
+  return sessions.get(userId);
+}
 
 export function getSession(userId: string): UserSession {
   if (!sessions.has(userId)) {
